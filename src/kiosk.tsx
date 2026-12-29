@@ -94,6 +94,7 @@ export default function Kiosk({ initial }: { initial: SeatSnapshot }) {
         setMessage("이용 시간이 끝났어요. 스터디 티켓에 공부 시간을 기록했어요.");
         setPopup((p) => (p === "history" ? p : previous));
       } else {
+        if (!room.checkedOut) setMessage("좌석 이용이 종료됐어요. 이용내역에서 스터디 티켓을 확인해 주세요.");
         setPopup((p) => (p === "leave" ? undefined : p));
       }
     }

@@ -16,6 +16,19 @@ export type Member = {
   visits: number;
   seat: number | null;
 };
+export type AdminSeat = {
+  seat: number;
+  visit: string;
+  userId: number;
+  number: string;
+  nickname: string | null;
+  startedAt: number;
+  endsAt: number;
+  minutes: number;
+  resting: boolean;
+  status: string | null;
+};
+export type AdminSeats = { now: number; occupied: AdminSeat[] };
 export type Overview = {
   users: number;
   today: number;

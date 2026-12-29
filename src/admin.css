@@ -617,3 +617,120 @@
     padding-inline: 12px;
   }
 }
+
+.seat-board {
+  margin-bottom: 16px;
+}
+.seat-board .admin-seats {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.seat-board button {
+  gap: 3px;
+  min-height: 40px;
+  background: #f4f5fa;
+  color: #73788e;
+  border-radius: 9px;
+  font-weight: 650;
+  font-size: 0.88rem;
+}
+.seat-board sup {
+  color: #916212;
+  font-size: 0.6rem;
+}
+.seat-board .study {
+  color: #116c52;
+  background: #d8f6eb;
+}
+.seat-board .rest {
+  color: #925407;
+  background: #ffedc9;
+}
+.seat-board button:enabled:hover,
+.seat-board button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.seat-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.seat-options .admin-button {
+  font-size: 0.86rem;
+  padding-inline: 11px;
+}
+.seat-options [aria-pressed="true"] {
+  color: #5936c3;
+  background: #f0ecff;
+  border-color: #c5b6fd;
+}
+.seat-list .admin-tools {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.seat-list label {
+  position: relative;
+  width: min(290px, 100%);
+}
+.seat-list label svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+}
+.seat-list input {
+  height: 40px;
+  padding-left: 36px;
+}
+.seat-list .seat-message {
+  display: block;
+  margin-top: 5px;
+  max-width: 190px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.seat-list .ending {
+  color: #b23d5a;
+}
+.seat-list .row-actions button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 800px) {
+  .seat-board .admin-seats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .seat-board button {
+    flex-direction: column;
+    gap: 0;
+  }
+  .seat-list .seat-options {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .seat-list label {
+    width: 100%;
+  }
+}
+.seat-legend {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.seat-legend small {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.seat-legend small::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: #d4d7e5;
+  border-radius: 50%;
+}
+.seat-legend small:nth-child(2)::before {
+  background: #32b88c;
+}
+.seat-legend small:nth-child(3)::before {
+  background: #f1ad42;
+}

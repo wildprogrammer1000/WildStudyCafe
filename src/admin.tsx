@@ -27,6 +27,7 @@ import {
   ADMIN_PASSWORD_MIN,
   BODY_LIMIT,
   type AdminInquiry,
+  type AdminSeats,
   type AdminSession,
   type Member,
   type Notice,
@@ -34,6 +35,8 @@ import {
   type Page,
 } from "../lib/management";
 import { CAPACITY } from "../lib/room";
+import { api } from "./admin-api";
+import { SeatManager } from "./admin-seats";
 import { Modal } from "./receipts";
 import { MessageFields, Pager } from "./support";
 import { Navigation } from "./navigation";
@@ -41,6 +44,7 @@ import { dateText, pad, timeText, weekday } from "./time";
 
 const tabs = {
   overview: { label: "대시보드", icon: LayoutDashboard },
+  seats: { label: "좌석 관리", icon: Armchair },
   users: { label: "사용자", icon: Users },
   inquiries: { label: "문의 관리", icon: MessagesSquare },
   notices: { label: "공지사항", icon: Megaphone },
@@ -52,21 +56,6 @@ type Row = Member | AdminInquiry | Notice;
 type Editor = { table: Table; item?: Row; deleting?: boolean };
 const labels = { users: "사용자", inquiries: "문의", notices: "공지" };
 const stamp = (at: number) => dateText(at) + " " + timeText(at);
-
-async function api<T>(route: string, method = "GET", data?: object): Promise<T> {
-  const response = await fetch("/api/admin/" + route, {
-    cache: "no-store",
-    method,
-    signal: AbortSignal.timeout(12000),
-    headers: { "Content-Type": "application/json" },
-    body: data && JSON.stringify(data),
-  });
-  const result = await response.json().catch(() => null);
-  if (response.status === 401 && route !== "login") location.reload();
-  if (!response.ok || !result)
-    throw new Error(result?.error ?? "요청에 실패했어요. 잠시 후 다시 시도해 주세요.");
-  return result;
-}
 
 function Mark() {
   return (
@@ -202,7 +191,10 @@ function Summary({
         <section className="admin-card">
           <div className="card-top">
             <h2>좌석 현황</h2>
-            <small>{CAPACITY - data.seats.length}석 이용 가능</small>
+            <button onClick={() => go("seats")}>
+              {CAPACITY - data.seats.length}석 이용 가능 · 관리
+              <ChevronRight size={15} />
+            </button>
           </div>
           <div className="admin-seats">
             {Array.from({ length: CAPACITY }, (_, i) => (
@@ -473,7 +465,7 @@ export default function Admin() {
   const [q, search] = useState("");
   const [keyword, setKeyword] = useState("");
   const [pending, filter] = useState(false);
-  const [data, setData] = useState<Overview | Page<Row>>();
+  const [data, setData] = useState<Overview | AdminSeats | Page<Row>>();
   const [error, setError] = useState("");
   const [revision, reload] = useState(0);
   const [updated, setUpdated] = useState(0);
@@ -499,7 +491,7 @@ export default function Admin() {
     if (!ready || tab === "password") return;
     let cancelled = false;
     const query = new URLSearchParams({ page: String(page), q, pending: pending ? "1" : "0" });
-    api<Overview | Page<Row>>(tab + "?" + query)
+    api<Overview | AdminSeats | Page<Row>>(tab + "?" + query)
       .then((result) => {
         if (cancelled) return;
         if ("items" in result && !result.items.length && page > 1) {
@@ -628,6 +620,10 @@ export default function Admin() {
                 }}
               />
             </section>
+          ) : tab === "seats" ? (
+            data && "occupied" in data && (
+              <SeatManager data={data} refresh={refresh} feedback={setFeedback} />
+            )
           ) : tab === "overview" ? (
             data && "week" in data && <Summary data={data} go={go} edit={edit} />
           ) : (

@@ -60,7 +60,7 @@ async function setup(t, publicOrigin) {
 
 test("admin seed is restricted, sessions rotate on password changes and credentials survive restart", async (t) => {
   const { call, restart } = await setup(t);
-  for (const path of ["users", "overview", "notices", "inquiries"]) {
+  for (const path of ["users", "overview", "notices", "inquiries", "seats"]) {
     assert.equal((await call("admin/" + path)).status, 401);
   }
   assert.equal(
@@ -195,4 +195,51 @@ test("private notices stay private; only published announcements persist on gues
   assert.equal((await call("seats")).data.notices[0].body, draft.body);
   assert.equal((await call("admin/notices", admin, { id }, "DELETE")).status, 200);
   assert.equal((await call("room")).data.notices, undefined);
+});
+
+test("admin seat actions preserve tickets and reject stale confirmations after extension or reuse", async (t) => {
+  const { call, activate } = await setup(t);
+  const admin = await activate();
+  const a = (await call("room")).cookie;
+  const b = (await call("room")).cookie;
+  const seat = 3;
+  const { active } = (await call("room", a, { seat, minutes: 60 })).data;
+  await call("room", a, { id: active.id, mode: "rest", expectedRevision: 0 }, "PATCH");
+  await call("status", a, { id: active.id, message: "잠시 휴식" });
+  const list = async () => (await call("admin/seats", admin)).data.occupied;
+  const [first] = await list();
+  assert.equal(first.resting, true);
+  assert.equal(first.status, "잠시 휴식");
+  assert.equal(first.seat, seat);
+  assert.equal(first.endsAt, active.endsAt);
+  assert.ok(first.userId);
+  assert.equal(first.guest_key, undefined);
+  assert.ok(!JSON.stringify(first).includes(active.id));
+  assert.equal((await call("seats")).data.seats[0].userId, undefined);
+  const target = { seat, visit: first.visit, expectedEndsAt: first.endsAt };
+  const release = (body) => call("admin/seats", admin, body, "DELETE");
+  const extend = (minutes) => call("admin/seats", admin, { ...target, minutes }, "PATCH");
+  assert.equal((await call("admin/seats", a, target, "DELETE")).status, 401);
+  assert.equal((await release({ seat })).status, 400);
+  assert.equal((await extend(15)).status, 400);
+  assert.equal((await extend(60)).status, 200);
+  assert.equal((await extend(60)).status, 409);
+  assert.equal((await release(target)).status, 409);
+  const [changed] = await list();
+  assert.equal(changed.endsAt, active.endsAt + 3600000);
+  assert.equal(changed.visit, first.visit);
+  const confirmed = { ...target, expectedEndsAt: changed.endsAt };
+  assert.equal((await release(confirmed)).status, 200);
+  assert.equal((await release(confirmed)).status, 409);
+  assert.deepEqual(await list(), []);
+  assert.equal((await call("room", a)).data.active, null);
+  const [ticket] = (await call("history", a)).data.items;
+  assert.equal(ticket.id, active.id);
+  assert.equal(ticket.extensionCount, 1);
+  assert.equal(ticket.restStartedAt, null);
+  assert.ok(ticket.leftAt && ticket.leftAt < ticket.endsAt);
+  const next = (await call("room", b, { seat, minutes: 30 })).data.active;
+  assert.equal((await release({ ...target, expectedEndsAt: next.endsAt })).status, 409);
+  assert.equal((await call("room", b)).data.active.id, next.id);
+  assert.equal((await list())[0].status, null);
 });

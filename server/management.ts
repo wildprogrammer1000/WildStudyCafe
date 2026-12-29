@@ -4,6 +4,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { BODY_LIMIT, PAGE_SIZE, TITLE_LIMIT, type Notice } from "../lib/management.ts";
 import { DAY_MS, startOfKoreanDay } from "../lib/kst.ts";
 import { nicknameError } from "../lib/nickname.ts";
+import { CAPACITY } from "../lib/room.ts";
+import { visitFor } from "./cheers.ts";
 import { openAdminAuth } from "./admin-auth.ts";
 import { guestNumber } from "./guest.ts";
 import { identify, json, readBody } from "./api.ts";
@@ -96,7 +98,9 @@ export async function managementApi(
       ? ["GET"]
       : auth
         ? ["POST"]
-        : ["GET", "POST", "PATCH", "DELETE"];
+        : route === "seats"
+          ? ["GET", "PATCH", "DELETE"]
+          : ["GET", "POST", "PATCH", "DELETE"];
   if (!methods.includes(method ?? "")) return fail(405, "지원하지 않는 요청 방식이에요.");
   const data = read ? {} : await readBody(req, 16384).catch(() => null);
   if (!data) return invalid();
@@ -108,6 +112,66 @@ export async function managementApi(
   const guest = admin ? null : identify(req, store, origin?.startsWith("https:") ?? false, res);
   if (!admin && !guest) return fail(401, "사용자 쿠키가 필요해요.");
   const now = Date.now();
+  if (route === "seats") {
+    if (read) {
+      const rows = db
+        .prepare(
+          `
+        SELECT r.id, r.seat, r.started_at AS startedAt, r.ends_at AS endsAt, r.minutes,
+          r.rest_started_at IS NOT NULL AS resting, s.message AS status,
+          u.id AS userId, u.number, p.nickname
+        FROM receipts r JOIN users u ON u.guest_key=r.guest_key
+        LEFT JOIN guest_profiles p ON p.guest_key=r.guest_key
+        LEFT JOIN study_statuses s ON s.receipt_id=r.id
+        WHERE r.closed_at IS NULL AND r.ends_at>? ORDER BY r.seat
+      `,
+        )
+        .all(now);
+      return ok({
+        now,
+        occupied: rows.map(({ id, resting, ...row }) => ({
+          ...row,
+          visit: visitFor(String(id)),
+          resting: !!resting,
+        })),
+      });
+    }
+    const { seat, visit, expectedEndsAt, minutes } = data;
+    if (
+      typeof seat !== "number" ||
+      !Number.isInteger(seat) ||
+      seat < 1 ||
+      seat > CAPACITY ||
+      typeof visit !== "string" ||
+      !/^[a-f0-9]{32}$/.test(visit) ||
+      typeof expectedEndsAt !== "number" ||
+      !Number.isSafeInteger(expectedEndsAt) ||
+      (method === "PATCH" && typeof minutes !== "number")
+    )
+      return invalid();
+    const current = db
+      .prepare(
+        `
+      SELECT id, guest_key FROM receipts WHERE seat=? AND closed_at IS NULL AND ends_at=? AND ends_at>?
+    `,
+      )
+      .get(seat, expectedEndsAt, now);
+    if (!current || visitFor(String(current.id)) !== visit)
+      return fail(409, "좌석 이용 정보가 변경됐어요. 최신 목록에서 다시 선택해 주세요.");
+    const key = String(current.guest_key);
+    const id = String(current.id);
+    // The write rechecks both the visit and end time inside the room transaction.
+    const result = store.room(
+      { key, number: guestNumber(key) },
+      now,
+      method === "DELETE"
+        ? { kind: "leave", id, expectedEndsAt }
+        : { kind: "extend", id, expectedEndsAt, minutes: Number(minutes) },
+    );
+    if ("error" in result) return fail(result.status ?? 409, result.error);
+    events.notify(now, key);
+    return ok();
+  }
   const id = data.id;
   const creating = method === "POST";
   const deleting = method === "DELETE";

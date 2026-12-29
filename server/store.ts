@@ -30,7 +30,7 @@ export type Change =
   | { kind: "enter"; seat: number; minutes: number }
   | { kind: "extend"; id: string; minutes: number; expectedEndsAt: number }
   | { kind: "mode"; id: string; mode: StudyMode; expectedRevision: number }
-  | { kind: "leave"; id: string }
+  | { kind: "leave"; id: string; expectedEndsAt?: number }
   | { kind: "status"; id: string; message: string };
 
 const receiptFields = `
@@ -193,6 +193,7 @@ export function openStore(path: string) {
   const leave = db.prepare(`
     UPDATE receipts SET closed_at = MAX(started_at, ?)
     WHERE id = ? AND guest_key = ? AND closed_at IS NULL AND ends_at > ?
+      AND ends_at = COALESCE(?, ends_at)
     RETURNING ${receiptFields}
   `);
   const statusOwner = db.prepare(`
@@ -346,7 +347,7 @@ export function openStore(path: string) {
         ).changes;
       } else {
         // Never let a stale tab end a different, newer session.
-        checkedOut = leave.get(now, change.id, guest.key, now) as Receipt | undefined;
+        checkedOut = leave.get(now, change.id, guest.key, now, change.expectedEndsAt ?? null) as Receipt | undefined;
       }
       purgeVisitData(now);
       const state = readRoom(guest, now);

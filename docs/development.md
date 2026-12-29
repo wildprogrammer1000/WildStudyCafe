@@ -68,6 +68,8 @@ npm start
 | `/api/inquiries` | 내 문의 목록과 답변 조회, 작성, 답변 전 수정, 삭제 |
 | `GET /api/admin/session` · `POST /api/admin/login`, `password`, `logout` | 관리자 인증, 비밀번호 변경과 로그아웃 |
 | `GET /api/admin/overview` | 사용자·좌석·문의 통계와 최근 활동 |
+| `GET /api/admin/seats` | 이용 중인 좌석별 사용자, 공부·휴식 상태, 입실·퇴실 예정 시각과 방문 식별값 조회 |
+| `PATCH /api/admin/seats` · `DELETE /api/admin/seats` | 관리자 시간 연장 · 좌석 해제. `seat`, `visit`, `expectedEndsAt` 필수, 연장 시 `minutes`(30·60·120) 추가. 방문 또는 예정 시각이 바뀌면 409 |
 | `/api/admin/users` · `/api/admin/inquiries` · `/api/admin/notices` | 관리자 전용 조회·추가·수정·삭제. 문의 수정은 관리자 답변 등록 |
 
 ## 관리자 설정
